@@ -58,34 +58,75 @@ def records(archive, table, tag):
         print(f"  Finished {name}: {count:,} records in {time.time() - t0:.1f}s", flush=True)
 
 
+def _detect_xml_encoding(head):
+    """Detect XML byte encoding from BOM or XML declaration."""
+    if head.startswith(b"\xff\xfe"):
+        return "utf-16-le", 2
+    if head.startswith(b"\xfe\xff"):
+        return "utf-16-be", 2
+    if head.startswith(b"\xef\xbb\xbf"):
+        return "utf-8", 3
+    if head.startswith(b"\x00<"):
+        return "utf-16-be", 0
+    if head.startswith(b"<\x00"):
+        return "utf-16-le", 0
+    return "utf-8", 0
+
+
 def filtered_storage_records(archive, operators):
     """Byte-filter EinheitenStromSpeicher before XML parsing to skip non-wind batteries."""
-    operators_bytes = {op.encode("utf8") for op in operators if op}
     for name in members(archive, "EinheitenStromSpeicher"):
         t0 = time.time()
         scanned = 0
         matched = 0
         print(f"  Byte-filtering {name}...", flush=True)
         with archive.open(name) as stream:
-            tail = b""
+            first_chunk = stream.read(4 * 1024 * 1024)
+            encoding, bom_len = _detect_xml_encoding(first_chunk[:4])
+            end_tag = _STORAGE_END.decode("ascii").encode(encoding)
+            start_tag = _STORAGE_START.decode("ascii").encode(encoding)
+            if encoding == "utf-8":
+                op_re = _OPERATOR_RE
+                operators_bytes = {op.encode("utf-8") for op in operators if op}
+            else:
+                # Match <AnlagenbetreiberMastrNummer>...</AnlagenbetreiberMastrNummer> in UTF-16 bytes.
+                op_open = re.escape("<AnlagenbetreiberMastrNummer>".encode(encoding))
+                op_close = re.escape("</AnlagenbetreiberMastrNummer>".encode(encoding))
+                op_re = re.compile(op_open + rb"((?:..)+?)" + op_close, re.DOTALL)
+                operators_bytes = {op.encode(encoding) for op in operators if op}
+            # Align chunk boundaries to code unit width for UTF-16.
+            unit_size = 2 if encoding.startswith("utf-16") else 1
+            tail = first_chunk[bom_len:]
+            first_read = True
             while True:
-                chunk = stream.read(4 * 1024 * 1024)
-                if not chunk:
-                    break
-                data = tail + chunk
-                parts = data.split(_STORAGE_END)
+                if first_read:
+                    chunk = b""
+                    first_read = False
+                    data = tail
+                else:
+                    chunk = stream.read(4 * 1024 * 1024)
+                    if not chunk:
+                        break
+                    data = tail + chunk
+                if unit_size == 2 and len(data) % 2:
+                    extra = stream.read(1)
+                    if extra:
+                        data += extra
+                parts = data.split(end_tag)
                 tail = parts.pop()
                 for part in parts:
-                    start = part.find(_STORAGE_START)
+                    start = part.find(start_tag)
                     if start == -1:
                         continue
                     scanned += 1
-                    block = part[start:] + _STORAGE_END
-                    op_match = _OPERATOR_RE.search(block)
+                    block = part[start:] + end_tag
+                    op_match = op_re.search(block)
                     if op_match and op_match.group(1).strip() in operators_bytes:
                         matched += 1
-                        yield ET.fromstring(block)
-        print(f"  Finished {name}: scanned {scanned:,}, kept {matched:,} in {time.time() - t0:.1f}s", flush=True)
+                        yield ET.fromstring(block.decode(encoding))
+        print(f"  Finished {name} ({encoding}): scanned {scanned:,}, kept {matched:,} in {time.time() - t0:.1f}s", flush=True)
+        if scanned == 0:
+            raise ValueError(f"No storage records found in {name} (detected encoding: {encoding})")
 
 
 def extract(archive, folder):
