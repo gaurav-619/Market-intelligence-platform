@@ -3,6 +3,7 @@ import csv
 from datetime import date, datetime
 from pathlib import Path
 import re
+import time
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
@@ -82,12 +83,44 @@ def extract(archive, folder):
     units("EinheitenStromSpeicher", "EinheitStromSpeicher", "storage_units_raw.csv", operators)
 
 
-def fetch_release(folder):
-    import fsspec
+def download_archive(url, dest, max_retries=6):
+    """Download the MaStR ZIP locally with HTTP Range resume and retry on dropped connections."""
+    for attempt in range(1, max_retries + 1):
+        downloaded = dest.stat().st_size if dest.exists() else 0
+        headers = {"Range": f"bytes={downloaded}-"} if downloaded else {}
+        try:
+            with requests.get(url, headers=headers, stream=True, timeout=(30, 120)) as response:
+                if downloaded and response.status_code == 200:
+                    # Server ignored Range header; restart cleanly.
+                    downloaded = 0
+                elif response.status_code == 416:
+                    # Already completely downloaded.
+                    return
+                else:
+                    response.raise_for_status()
+                mode = "ab" if downloaded else "wb"
+                with dest.open(mode) as out:
+                    for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        if chunk:
+                            out.write(chunk)
+                return
+        except (requests.RequestException, OSError) as exc:
+            if attempt == max_retries:
+                raise
+            wait = min(5 * attempt, 30)
+            print(f"Download interrupted ({exc}); retrying in {wait}s ({attempt}/{max_retries})...", flush=True)
+            time.sleep(wait)
 
+
+def fetch_release(folder):
     url, released = current_release()
     print(f"Reading {url}", flush=True)
-    # ZIP uses the remote central directory and verifies each member's CRC at EOF.
-    with fsspec.open(url, "rb", block_size=20 * 1024**2) as stream, ZipFile(stream) as archive:
-        extract(archive, Path(folder))
+    archive_path = Path(folder) / "mastr_export.zip"
+    download_archive(url, archive_path)
+    try:
+        # ZIP verifies each member's CRC at EOF when read from local disk.
+        with ZipFile(archive_path) as archive:
+            extract(archive, Path(folder))
+    finally:
+        archive_path.unlink(missing_ok=True)
     return released
