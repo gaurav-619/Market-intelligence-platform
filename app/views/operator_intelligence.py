@@ -225,7 +225,7 @@ def render_operator_intelligence():
             yaxis=dict(autorange="reversed"),
             coloraxis_showscale=False
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width="stretch")
 
         # Table display
         table_view = display_df.rename(columns={
@@ -241,7 +241,7 @@ def render_operator_intelligence():
         table_view["Market Share %"] = table_view["Market Share %"].apply(lambda x: f"{x:.2f}%")
         st.dataframe(
             table_view[["Rank", "Parent Group", "Total Operating MW", "Market Share %", "Turbines", "Mapped SPVs", "States Active"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -266,7 +266,7 @@ def render_operator_intelligence():
             yaxis=dict(autorange="reversed"),
             coloraxis_showscale=False
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width="stretch")
 
         table_view = display_df.rename(columns={
             "rank": "Rank",
@@ -280,7 +280,7 @@ def render_operator_intelligence():
         table_view["Market Share %"] = table_view["Market Share %"].apply(lambda x: f"{x:.2f}%")
         st.dataframe(
             table_view[["Rank", "Registered Legal Entity", "Total Operating MW", "Market Share %", "Turbines", "States Active"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -362,7 +362,7 @@ def render_operator_intelligence():
             })
             st.dataframe(
                 display_assets[["MaStR Unit ID", "Net MW", "State", "Postal Code", "Commissioning Date"]],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 

@@ -166,18 +166,18 @@ def resolve_operator_names(wind_df: pd.DataFrame, market_df: pd.DataFrame) -> pd
     return wind_df
 
 
-def parse_wind_plants():
+def parse_wind_plants(raw_dir="data/raw"):
     """
     Read, clean and transform MaStR wind plant data.
     Returns a cleaned DataFrame ready for loading into DuckDB.
     """
-    csv_path = "data/raw/mastr_wind_raw.csv"
+    csv_path = os.path.join(raw_dir, "mastr_wind_raw.csv")
 
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"Raw data file not found: {csv_path}")
 
     print(f"Reading {csv_path}...")
-    df = pd.read_csv(csv_path, comment="#", dtype=str)
+    df = pd.read_csv(csv_path, dtype=str)
     print(f"Raw rows: {len(df)}, columns: {len(df.columns)}")
 
     # Step 1: Filter onshore wind if offshore designation column exists
@@ -279,7 +279,7 @@ def parse_wind_plants():
     df["bundesland"] = df["bundesland_code"].map(CODE_TO_BUNDESLAND).fillna(df.get("bundesland", "Unbekannt"))
 
     # Step 7: Resolve operator names if market actors export exists
-    market_csv = "data/raw/market_actors_raw.csv"
+    market_csv = os.path.join(raw_dir, "market_actors_raw.csv")
     if os.path.exists(market_csv):
         print(f"\nResolving operator names using {market_csv}...")
         header_df = pd.read_csv(market_csv, nrows=1, dtype=str)
@@ -330,7 +330,7 @@ def parse_wind_plants():
     return df
 
 
-def parse_storage_units():
+def parse_storage_units(raw_dir="data/raw"):
     """
     Read, clean and transform MaStR storage units data.
     Standardizes kW to MW, parses dates, normalizes postal codes,
@@ -338,7 +338,7 @@ def parse_storage_units():
     Uses DuckDB's vectorized reader for fast, memory-safe transformation.
     Returns a cleaned DataFrame ready for loading into DuckDB storage_units.
     """
-    csv_path = "data/raw/storage_units_raw.csv"
+    csv_path = os.path.join(raw_dir, "storage_units_raw.csv")
 
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"Raw storage data file not found: {csv_path}")
@@ -347,10 +347,11 @@ def parse_storage_units():
     import duckdb
     conn = duckdb.connect()
 
-    market_csv = "data/raw/market_actors_raw.csv"
+    market_csv = os.path.join(raw_dir, "market_actors_raw.csv")
     has_market = os.path.exists(market_csv)
 
-    market_join = f"LEFT JOIN (SELECT MastrNummer, Firmenname FROM read_csv_auto('{market_csv}')) m ON s.AnlagenbetreiberMastrNummer = m.MastrNummer" if has_market else ""
+    # DuckDB parameters keep workspace paths with apostrophes safe.
+    market_join = f"LEFT JOIN (SELECT MastrNummer, Firmenname FROM read_csv_auto(?, all_varchar=true)) m ON s.AnlagenbetreiberMastrNummer = m.MastrNummer" if has_market else ""
     op_name_col = "COALESCE(REPLACE(m.Firmenname, '\uff06', '&'), s.AnlagenbetreiberMastrNummer)" if has_market else "s.AnlagenbetreiberMastrNummer"
     op_res_col = "(m.Firmenname IS NOT NULL AND m.Firmenname != '')" if has_market else "FALSE"
 
@@ -376,11 +377,11 @@ def parse_storage_units():
             COALESCE(s.Batterietechnologie, 'Unbekannt') as batterietechnologie,
             'mastr_storage' as source_id,
             TRY_CAST(s.DatumLetzteAktualisierung AS DATE) as last_updated
-        FROM read_csv_auto('{csv_path}') s
+        FROM read_csv_auto(?, all_varchar=true) s
         {market_join}
         WHERE s.EinheitBetriebsstatus IN ('In Betrieb', 'Betrieb', 'In Planung', 'Geplant')
         AND s.EinheitMastrNummer IS NOT NULL
-    """).df()
+    """, [csv_path, market_csv] if has_market else [csv_path]).df()
     conn.close()
 
     # Deduplicate by mastr_id

@@ -12,17 +12,14 @@ from pipeline.load import log_pipeline_run
 from pipeline.fetch_tier1 import CODE_TO_BUNDESLAND
 
 
-def build_snapshots(conn):
+def build_snapshots(conn, snapshot_date=None):
     """
     Build cumulative snapshots of installed and planned wind capacity
     by Bundesland and year. Also builds a national aggregate (Deutschland / DE).
     """
     print("Building snapshots...")
 
-    # Drop existing snapshots for a clean rebuild
-    conn.execute("DELETE FROM snapshots")
-
-    today = date.today()
+    today = snapshot_date or date.today()
 
     # Get operating commissioning years up to current year (focus on 2000 to current year)
     years = conn.execute("""
@@ -38,7 +35,7 @@ def build_snapshots(conn):
         print("No data with commissioning dates found. Skipping snapshots.")
         log_pipeline_run(conn, "build_snapshots", 0, "mastr_wind", "failed",
                          "No commissioning dates in wind_plants")
-        return
+        raise ValueError("No commissioning dates in wind_plants")
 
     year_list = [int(y) for y in years["yr"].tolist()]
 
@@ -167,7 +164,8 @@ def build_snapshots(conn):
 
     # Insert all snapshots
     df = pd.DataFrame(all_snapshots)
-    conn.execute("INSERT OR REPLACE INTO snapshots SELECT * FROM df")
+    conn.execute("DELETE FROM snapshots")
+    conn.execute("INSERT INTO snapshots BY NAME SELECT * FROM df")
 
     total = conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0]
     log_pipeline_run(conn, "build_snapshots", total, "mastr_wind", "success",

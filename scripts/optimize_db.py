@@ -5,7 +5,11 @@ Prunes redundant residential rooftop home batteries from storage_units, preservi
 """
 import duckdb
 import os
-import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline.load import restore_primary_keys
 
 DB_ORIG = os.path.join(os.path.dirname(__file__), "..", "db", "wind_intelligence.duckdb")
 DB_OPT = os.path.join(os.path.dirname(__file__), "..", "db", "wind_intelligence_optimized.duckdb")
@@ -30,6 +34,7 @@ for t in tables:
         print(f"  - {t}: {cnt:,} rows")
 
 conn.execute('DETACH src')
+restore_primary_keys(conn)
 conn.close()
 
 sz_mb = os.path.getsize(DB_OPT) / (1024 * 1024)

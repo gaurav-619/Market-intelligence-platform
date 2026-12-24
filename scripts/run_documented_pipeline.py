@@ -1,6 +1,6 @@
 """
 scripts/run_documented_pipeline.py
-Executes a fully documented, end-to-end rerun of the Wind Intelligence Platform pipeline
+Executes a fully documented, end-to-end rerun of the Energy Market Intelligence Platform pipeline
 against the existing database (non-destructive safety snapshot mode).
 Generates:
 1. docs/PIPELINE_EXECUTION_LOG.md (live step-by-step markdown log)
@@ -69,7 +69,7 @@ def main():
     backup_file = f"db/wind_duckdb_backup_{backup_ts}.duckdb"
 
     print("=" * 80)
-    print(f"WIND INTELLIGENCE PLATFORM · COMPLETE DOCUMENTED PIPELINE RERUN")
+    print(f"ENERGY MARKET INTELLIGENCE PLATFORM · COMPLETE DOCUMENTED PIPELINE RERUN")
     print(f"Timestamp: {run_timestamp_str}")
     print("=" * 80)
 
@@ -97,7 +97,7 @@ def main():
     os.makedirs("docs", exist_ok=True)
     os.makedirs("data/exports", exist_ok=True)
 
-    log_header = f"""# Wind Intelligence Platform · Full Pipeline Execution Log
+    log_header = f"""# Energy Market Intelligence Platform · Full Pipeline Execution Log
 
 **Run Date & Time:** {run_timestamp_str}  
 **Database:** `{DB_PATH}` (Safety Snapshot: `{backup_file}`)  
@@ -520,7 +520,7 @@ def main():
     ws_over = wb.active
     ws_over.title = "Overview"
     overview_df = pd.DataFrame(step_records)
-    write_df_to_sheet(ws_over, overview_df, "Wind Intelligence Platform · Pipeline Rebuild Steps")
+    write_df_to_sheet(ws_over, overview_df, "Energy Market Intelligence Platform · Pipeline Rebuild Steps")
 
     # 2. Sheet: Before vs After
     ws_bva = wb.create_sheet(title="Before vs After")

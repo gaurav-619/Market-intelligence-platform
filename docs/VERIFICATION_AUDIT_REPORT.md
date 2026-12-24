@@ -1,4 +1,4 @@
-# Wind Intelligence Platform — Comprehensive Verification & Audit Report
+# Energy Market Intelligence Platform — Comprehensive Verification & Audit Report
 
 > **Generated:** 2026-09-25  
 > **Target:** Verification of Prompts 1–6 for `wind-intelligence-platform`  

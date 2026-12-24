@@ -97,7 +97,7 @@ def call_llm(prompt: str) -> tuple[str, str]:
                 headers={
                     "Authorization": f"Bearer {api_key.strip()}",
                     "HTTP-Referer": "https://github.com/wind-intelligence-platform",
-                    "X-Title": "Wind Intelligence Platform",
+                    "X-Title": "Energy Market Intelligence Platform",
                     "Content-Type": "application/json",
                 },
                 json={

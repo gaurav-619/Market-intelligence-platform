@@ -1,1 +1,1 @@
-# Wind Intelligence Platform - Pipeline Module
+# Energy Market Intelligence Platform - Pipeline Module

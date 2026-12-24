@@ -218,7 +218,7 @@ def render_market_landscape():
                 paper_bgcolor="rgba(0,0,0,0)",
                 coloraxis_colorbar=dict(title="MW", thickness=15, len=0.8),
             )
-            st.plotly_chart(fig_map, use_container_width=True)
+            st.plotly_chart(fig_map, width="stretch")
         else:
             st.info("Choropleth spatial layer currently loading.")
 
@@ -258,7 +258,7 @@ def render_market_landscape():
                 paper_bgcolor="rgba(0,0,0,0)",
                 yaxis=dict(autorange="reversed")
             )
-            st.plotly_chart(fig_bar, use_container_width=True)
+            st.plotly_chart(fig_bar, width="stretch")
         else:
             st.info("No comparative state data available.")
 
@@ -334,7 +334,7 @@ def render_market_landscape():
             xaxis=dict(tickmode="linear", dtick=2),
             margin={"r": 20, "t": 10, "l": 0, "b": 0},
         )
-        st.plotly_chart(fig_line, use_container_width=True)
+        st.plotly_chart(fig_line, width="stretch")
 
     # ──────────────────────────────────────────────────────────────────────────
     # EXPORT DATASET

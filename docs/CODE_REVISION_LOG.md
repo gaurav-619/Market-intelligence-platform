@@ -1,4 +1,4 @@
-# Wind Intelligence Platform — Comprehensive Code Revision & Architecture Log
+# Energy Market Intelligence Platform — Comprehensive Code Revision & Architecture Log
 
 > **Purpose:** A line-by-line confidence review document allowing any technical auditor, engineer, or investment partner to inspect every file in this repository, understand what problem it solves, what was changed or added during the audit cycle, and why—without needing to open a single `.py` file.
 
@@ -125,7 +125,7 @@ Every fix made during this project's audit history is cross-referenced below to 
   - `log_pipeline_run(conn, step, records_processed, source_id, status, notes) -> None`: Universal audit logging helper recording execution timestamp, records, status, and diagnostic messages in `pipeline_runs`.
   - `load_wind_plants(df, conn=None) -> int`: Bulk-loads 38,488 parsed onshore turbines into `wind_plants`.
   - `load_storage_units(df, conn=None) -> int`: Bulk-loads 2,809,733 battery storage records into `storage_units`.
-  - `link_storage_to_wind(conn=None) -> int`: Performs co-location proxy matching on `(operator_mastr_id, postal_code)`, isolating 637 co-located BESS assets (54.51 operating MW).
+  - `link_storage_to_wind(conn=None) -> int`: Performs strict co-location proxy matching on `(operator_mastr_id, postal_code)`, isolating 626 co-located BESS matches (593 operating at 54.22 MW; 33 planned at 99.66 MW).
 - **Known Limitations:** Co-location currently uses operator ID + postal code proximity matching rather than physical grid transformer substations.
 
 #### 5. `pipeline/aggregate.py`
@@ -312,7 +312,7 @@ Every fix made during this project's audit history is cross-referenced below to 
 #### 24. `app/views/storage_colocation.py`
 - **Purpose:** Storage Co-Location Screener (formerly Q4 BESS).
 - **Status:** Newly created this session.
-- **Reason for Change:** Analyzes 2.8M battery storage units, screens the 54.51 MW co-located wind+BESS fleet, and identifies regional co-location white spaces.
+- **Reason for Change:** Analyzes 2.8M battery storage units, screens the 54.22 MW operating co-located wind+BESS fleet (593 operating, 33 planned), and identifies regional co-location white spaces.
 - **Functions:**
   - `clean_amp(val) -> str`: Normalizes string ampersands and special characters for export display.
   - `render_storage_colocation() -> None`: Queries `bess_summary` and `storage_units`, renders co-location KPI cards, interactive wind-vs-storage scatter plot, and state co-location table.

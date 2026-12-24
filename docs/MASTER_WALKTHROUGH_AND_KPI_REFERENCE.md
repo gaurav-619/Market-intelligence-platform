@@ -1,4 +1,4 @@
-# Wind Intelligence Platform — Master System Walkthrough & KPI Reference Manual
+# Energy Market Intelligence Platform — Master System Walkthrough & KPI Reference Manual
 
 > **Document Version:** 1.0 (Production Verified)  
 > **Target Audience:** Technical Auditors, Software Engineers, Data Scientists, and Renewable Energy Investment Partners.  
@@ -113,7 +113,7 @@ flowchart LR
 - **DDL & Vector Extension:** Creates all 10 core tables in `db/wind_intelligence.duckdb`, enables the DuckDB `vss` vector similarity search extension, and initializes the HNSW vector index.
 - **Wind-BESS Proxy Co-Location Linking (`link_storage_to_wind`):**
   - Matches `storage_units` against `wind_plants` on `(operator_mastr_id, postal_code)`.
-  - Isolates **603 operating commercial sites (637 battery units)** with **54.51 MW of BESS capacity** co-located with onshore wind plants. Sets `co_located_wind = TRUE` and links `matched_wind_mastr_id`.
+  - Isolates **593 operating units (54.22 MW)** and **33 planned units (99.66 MW)** — **626 total strict co-located matches** — with onshore wind plants using matching `operator_mastr_id` and `postleitzahl`. Sets `co_located_wind = TRUE` and links `matched_wind_mastr_id`.
 
 ### Step 4: Time-Series Snapshots & BESS Summaries (`pipeline/aggregate.py`)
 - **Permitting Cycle Time:** Calculates $\text{Inbetriebnahmedatum} - \text{Registrierungsdatum}$.
@@ -235,7 +235,7 @@ National median: **789.0 days = 26.3 months**.
 $$\text{Pipeline Ratio} = \frac{\text{Planned MW}}{\text{Operating MW}} \times 100 = \frac{49,836.2\text{ MW}}{71,014.5\text{ MW}} \times 100 = \mathbf{70.2\%}$$
 
 ### 4. BESS Wind Co-Location Penetration
-$$\text{Co-Location Share} = \frac{\text{Co-Located BESS MW}}{\text{Operating Wind MW}} \times 100 = \frac{54.51\text{ MW}}{71,014.45\text{ MW}} \times 100 = 0.0768\% \approx \mathbf{0.08\%}$$
+$$\text{Co-Location Share} = \frac{\text{Co-Located BESS MW}}{\text{Operating Wind MW}} \times 100 = \frac{54.22\text{ MW}}{71,014.45\text{ MW}} \times 100 = 0.0764\% \approx \mathbf{0.08\%}$$
 
 ### 5. Parent Company Rollup Heuristics (`app/utils/operators.py`)
 Uses deterministic regex matching across 28 recognized developer brands (e.g. `\bRWE\b`, `\bEnBW\b`, `\bAlterric\b`, `\bPROKON\b`, `\benercity\b`):
@@ -307,7 +307,7 @@ Uses deterministic regex matching across 28 recognized developer brands (e.g. `\
 ### Screen 5: Storage Co-Location Screener (`app/views/storage_colocation.py`)
 - **Visual Role:** Evaluates battery energy storage co-deployed with wind generation for grid-curtailment arbitrage.
 - **Core KPI Cards:**
-  - Operating Co-Located BESS: **54.5 MW** across **603 commercial sites (637 battery units)**.
+  - Operating Co-Located BESS: **54.2 MW** across **593 operating units** (plus **33 planned units** at 99.7 MW; **626 total matches**).
   - Co-Location Share: **0.08%** of operational wind capacity.
   - Forward Planned Co-Located Storage: **15.1 MW** across 12 planned commercial projects.
   - Mean Battery Capacity: **90 kW** (commercial/industrial scale).

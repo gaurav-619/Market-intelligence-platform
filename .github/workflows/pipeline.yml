@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '0 6 1 * *'  # 1st of every month at 06:00 UTC
 
+permissions:
+  contents: write
+
 jobs:
   run-pipeline:
     runs-on: ubuntu-latest
@@ -20,6 +23,11 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements.txt
+
+      - name: Run verification scripts
+        run: |
+          python scripts/test_edge_cases.py
+          python scripts/verify_check.py
 
       - name: Run Tier 1 pipeline
         run: python -m pipeline.run_pipeline tier1
@@ -37,7 +45,6 @@ jobs:
           git add db/wind_intelligence.duckdb
           git diff --staged --quiet || git commit -m "chore: monthly pipeline run $(date +%Y-%m-%d)"
           git push
-        continue-on-error: true
 
 # NOTE: In production, the DuckDB file would be stored in cloud
 # storage (S3 or GCS) rather than committed to the repository.

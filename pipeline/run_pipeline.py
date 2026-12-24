@@ -6,62 +6,79 @@ Orchestrates the full data pipeline.
 - run_all(): Both tiers in sequence
 """
 
+from datetime import date
+from pathlib import Path
+import shutil
 import sys
-import time
+from tempfile import TemporaryDirectory
+
 import duckdb
 import yaml
 
-from pipeline.load import init_db, load_wind_plants, load_storage_units, link_storage_to_wind, log_pipeline_run
-from pipeline.fetch_tier1 import fetch_plz_lookup, load_plz_lookup, fetch_mastr_wind, fetch_storage_units
+from pipeline.load import (DB_PATH, init_db, restore_primary_keys, load_wind_plants,
+                           load_storage_units, link_storage_to_wind, log_pipeline_run)
+from pipeline.fetch_tier1 import load_plz_lookup
 from pipeline.parse import parse_wind_plants, parse_storage_units
 from pipeline.aggregate import build_snapshots, aggregate_bess
+from pipeline.registry import fetch_release
+
+
+def apply_release(conn, raw_dir, released, storage_only=False):
+    previous = conn.execute("SELECT MAX(snapshot_date) FROM snapshots").fetchone()[0]
+    if released > date.today() or (previous and released < previous):
+        raise ValueError(f"Invalid registry date {released}, previous snapshot {previous}")
+    if not storage_only:
+        load_plz_lookup(conn)
+        wind = parse_wind_plants(raw_dir)
+        if (not {"planned", "operating"}.issubset(wind.betriebs_status)
+                or not wind.operator_name_resolved.any() or wind.nettonennleistung_mw.sum() <= 0):
+            raise ValueError("Incomplete wind data or missing operator registry")
+        load_wind_plants(wind, conn)
+        build_snapshots(conn, released)
+        national = conn.execute("""
+            SELECT planned_count, planned_mw FROM snapshots
+            WHERE bundesland_code = 'DE' AND snapshot_date = ?
+        """, [released]).fetchone()
+        planned = wind[wind.betriebs_status == "planned"]
+        if (not national or national[0] != len(planned)
+                or abs(national[1] - planned.nettonennleistung_mw.sum()) > 0.01):
+            raise ValueError("Planned capacity does not reconcile with the national snapshot")
+
+    load_storage_units(parse_storage_units(raw_dir), conn)
+    stats = link_storage_to_wind(conn)
+    if stats["colocated_operating_mw"] <= 0:
+        raise ValueError("No operating storage matches")
+    # The deployed warehouse only serves wind-linked batteries.
+    conn.execute("DELETE FROM storage_units WHERE co_located_wind IS NOT TRUE")
+    aggregate_bess(conn)
+    log_pipeline_run(conn, "run_bess" if storage_only else "run_tier1",
+                     stats["matched_storage"], "mastr_storage" if storage_only else "mastr_wind",
+                     "success", f"MaStR release {released}, strict operator ID and postal code")
+
+
+def refresh(storage_only=False, db_path=DB_PATH):
+    """Publish only a complete release, leaving the last good database on failure."""
+    target = Path(db_path).resolve()
+    target.parent.mkdir(exist_ok=True, parents=True)
+    with TemporaryDirectory(dir=target.parent) as tmp:
+        folder = Path(tmp)
+        released = fetch_release(folder)
+        staged = folder / target.name
+        if target.exists():
+            if Path(str(target) + ".wal").exists():
+                raise RuntimeError("Close the active DuckDB writer before refreshing")
+            shutil.copy2(target, staged)
+        else:
+            init_db(staged)
+        with duckdb.connect(str(staged)) as conn:
+            restore_primary_keys(conn)
+            apply_release(conn, folder, released, storage_only)
+        staged.replace(target)
+    print(f"Published MaStR release {released}")
 
 
 def run_tier1():
-    """Run all Tier 1 pipeline steps in order with error handling."""
-    start = time.time()
-    results = {}
-
-    conn = duckdb.connect("db/wind_intelligence.duckdb")
-
-    steps = [
-        ("init_db", lambda: init_db()),
-        ("plz_fetch", lambda: fetch_plz_lookup()),
-        ("plz_load", lambda: load_plz_lookup(conn)),
-        ("mastr_fetch", lambda: fetch_mastr_wind()),
-        ("mastr_parse", lambda: parse_wind_plants()),
-        ("mastr_load", lambda: load_wind_plants(parse_wind_plants(), conn)),
-        ("aggregate", lambda: build_snapshots(conn)),
-        ("storage_fetch", lambda: fetch_storage_units()),
-        ("storage_load", lambda: load_storage_units(parse_storage_units(), conn)),
-        ("bess_colocation", lambda: link_storage_to_wind(conn)),
-        ("bess_aggregate", lambda: aggregate_bess(conn)),
-    ]
-
-    for step_name, step_fn in steps:
-        try:
-            step_fn()
-            results[step_name] = "success"
-            print(f"[OK] {step_name}")
-        except Exception as e:
-            results[step_name] = f"failed: {e}"
-            print(f"[FAIL] {step_name}: {e}")
-            
-            # Log clear failed status to pipeline_runs
-            source_id = "mastr_wind" if "mastr" in step_name else ("plz_lookup" if "plz" in step_name else "tier1")
-            try:
-                log_pipeline_run(conn, step_name, 0, source_id, "failed", str(e))
-            except Exception as log_err:
-                print(f"Could not log failure to pipeline_runs: {log_err}")
-            
-            # Stop cleanly rather than continuing with missing or invalid data
-            print(f"\n[FATAL] Aborting Tier 1 pipeline due to failure in {step_name}.")
-            break
-
-    elapsed = time.time() - start
-    print(f"\nTier 1 pipeline complete in {elapsed:.1f}s")
-    print(f"Results: {results}")
-    conn.close()
+    refresh()
 
 
 def run_tier2():
@@ -104,27 +121,7 @@ def run_tier2():
 
 
 def run_bess():
-    """Run BESS storage fetch, parse, load, linking, and aggregation."""
-    start = time.time()
-    conn = duckdb.connect("db/wind_intelligence.duckdb")
-    steps = [
-        ("init_db", lambda: init_db()),
-        ("storage_fetch", lambda: fetch_storage_units()),
-        ("storage_load", lambda: load_storage_units(parse_storage_units(), conn)),
-        ("bess_colocation", lambda: link_storage_to_wind(conn)),
-        ("bess_aggregate", lambda: aggregate_bess(conn)),
-    ]
-    for step_name, step_fn in steps:
-        try:
-            step_fn()
-            print(f"[OK] {step_name}")
-        except Exception as e:
-            print(f"[FAIL] {step_name}: {e}")
-            log_pipeline_run(conn, step_name, 0, "mastr_storage", "failed", str(e))
-            break
-    elapsed = time.time() - start
-    print(f"\nBESS pipeline complete in {elapsed:.1f}s")
-    conn.close()
+    refresh(storage_only=True)
 
 
 def run_all():

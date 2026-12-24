@@ -1,4 +1,4 @@
-# Wind Intelligence Platform · Full Pipeline Execution Log
+# Energy Market Intelligence Platform · Full Pipeline Execution Log
 
 **Run Date & Time:** 2026-09-27 15:23:48  
 **Database:** `db/wind_intelligence.duckdb` (Safety Snapshot: `db/wind_duckdb_backup_20260927_152348.duckdb`)  

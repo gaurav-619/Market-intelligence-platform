@@ -11,6 +11,7 @@ load_dotenv()
 import duckdb
 import pandas as pd
 import os
+from datetime import date
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "db", "wind_intelligence.duckdb")
 
@@ -52,9 +53,23 @@ def query(sql: str, params: list = None) -> pd.DataFrame:
 def get_latest_snapshot_date() -> str:
     """Get the most recent snapshot date as a string."""
     result = query("SELECT MAX(snapshot_date) as d FROM snapshots")
-    if result.empty or result["d"].iloc[0] is None:
+    if result.empty or pd.isna(result["d"].iloc[0]):
         return "Unknown"
-    return str(result["d"].iloc[0])
+    return pd.Timestamp(result["d"].iloc[0]).date().isoformat()
+
+
+def snapshot_health(snapshot_date, today=None):
+    """Rate registry freshness independently of unrelated pipeline activity."""
+    if snapshot_date == "Unknown":
+        return "Unknown", "⚪", "unavailable"
+    days = ((today or date.today()) - date.fromisoformat(snapshot_date)).days
+    if days < 0:
+        return "Unknown", "⚪", "invalid date"
+    if days > 30:
+        return "Stale", "🔴", f"{days}d ago"
+    if days > 7:
+        return "Moderate", "🟡", f"{days}d ago"
+    return "Operational", "🟢", f"{days}d ago"
 
 
 def get_pipeline_status() -> pd.DataFrame:

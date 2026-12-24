@@ -10,10 +10,9 @@ import streamlit as st
 import pandas as pd
 import sys
 import os
-from datetime import datetime
 
 from app.utils.db import (
-    query, get_source_registry, get_pipeline_status, verify_claim,
+    query, get_latest_snapshot_date, snapshot_health, get_source_registry, get_pipeline_status, verify_claim,
     get_legal_citations, add_or_verify_legal_citation, verify_citation_translation
 )
 from pipeline.extract_claims import (
@@ -45,7 +44,7 @@ def render_data_trust_center():
     # SECTION 0 — PLATFORM HEALTH TRAFFIC-LIGHT SUMMARY
     # ──────────────────────────────────────────────────────────────────────────
     last_run_df = query("""
-        SELECT MAX(run_timestamp) as last_run, COUNT(*) as total_logged_runs,
+        SELECT COUNT(*) as total_logged_runs,
                SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) as successful_runs
         FROM pipeline_runs
     """)
@@ -55,32 +54,12 @@ def render_data_trust_center():
         FROM extracted_claims
     """)
 
-    # 1. Freshness evaluation
-    freshness_status = "Operational"
-    freshness_icon = "🟢"
-    freshness_delta = "Up to date"
-    delta_type_fresh = "pos"
-    days_ago = 0
-    if not last_run_df.empty and pd.notna(last_run_df["last_run"].iloc[0]):
-        last_dt = pd.to_datetime(last_run_df["last_run"].iloc[0])
-        days_ago = (datetime.now() - last_dt).days
-        if days_ago > 30:
-            freshness_status = "Stale"
-            freshness_icon = "🔴"
-            freshness_delta = f"{days_ago}d ago"
-            delta_type_fresh = "neg"
-        elif days_ago > 7:
-            freshness_status = "Moderate"
-            freshness_icon = "🟡"
-            freshness_delta = f"{days_ago}d ago"
-            delta_type_fresh = "warn"
-        else:
-            freshness_delta = f"{days_ago}d ago"
+    freshness_status, freshness_icon, freshness_delta = snapshot_health(get_latest_snapshot_date())
 
     # 2. Audit Coverage evaluation
     total_runs = int(last_run_df["total_logged_runs"].iloc[0]) if not last_run_df.empty else 0
     succ_runs = int(last_run_df["successful_runs"].iloc[0]) if not last_run_df.empty else 0
-    coverage_pct = (succ_runs / total_runs * 100.0) if total_runs > 0 else 100.0
+    coverage_pct = (succ_runs / total_runs * 100.0) if total_runs > 0 else 0.0
     audit_status = "100% Logged" if coverage_pct == 100.0 else f"{coverage_pct:.0f}% Pass"
     audit_icon = "🟢" if coverage_pct >= 95.0 else "🟡"
 
@@ -101,7 +80,7 @@ def render_data_trust_center():
                 <div style="background:#ffffff; border:1px solid {COLOR_BORDER}; border-radius:10px; padding:14px 18px; border-left:4px solid {COLOR_SUCCESS if freshness_icon=='🟢' else COLOR_WARNING};">
                     <div style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;">Data Freshness</div>
                     <div style="font-size:20px; font-weight:700; color:#0f172a; margin:4px 0;">{freshness_icon} {freshness_status}</div>
-                    <div style="font-size:12px; color:#64748b;">Synced: {freshness_delta}</div>
+                    <div style="font-size:12px; color:#64748b;">Snapshot: {freshness_delta}</div>
                 </div>
                 <div style="background:#ffffff; border:1px solid {COLOR_BORDER}; border-radius:10px; padding:14px 18px; border-left:4px solid {COLOR_SUCCESS};">
                     <div style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;">Audit Coverage</div>
@@ -123,7 +102,7 @@ def render_data_trust_center():
     # ──────────────────────────────────────────────────────────────────────────
     st.markdown("### 📚 Source Registry & Two-Tier Confidence Classification")
     st.caption(
-        "Every data point ingested into the Wind Intelligence Platform is tagged with a confidence tier. "
+        "Every data point ingested into the Energy Market Intelligence Platform is tagged with a confidence tier. "
         "**Tier 1 (Official)** originates from statutory federal registers and is fact-grade. "
         "**Tier 2 (Company-Claim)** originates from corporate press announcements and is barred from client citation until human audit."
     )
@@ -138,7 +117,7 @@ def render_data_trust_center():
             return "background-color: #F1F5F9; color: #334155;"
 
         styled_sources = sources.style.map(style_source_type, subset=["source_type"])
-        st.dataframe(styled_sources, use_container_width=True, hide_index=True)
+        st.dataframe(styled_sources, width="stretch", hide_index=True)
     else:
         st.info("No sources registered in database.")
 
@@ -236,12 +215,12 @@ def render_data_trust_center():
 
                     act_col1, act_col2 = st.columns([1, 1])
                     with act_col1:
-                        if st.button("✓ Mark as Verified (Human Approved)", key=f"verify_claim_{row['claim_id']}", use_container_width=True):
+                        if st.button("✓ Mark as Verified (Human Approved)", key=f"verify_claim_{row['claim_id']}", width="stretch"):
                             verify_claim(row["claim_id"])
                             st.success("Claim approved and verified!")
                             st.rerun()
                     with act_col2:
-                        st.link_button("↗️ Open Nordex IR Reports Archive", "https://ir.nordex-online.com/websites/Nordex/English/3000/publications.html", use_container_width=True)
+                        st.link_button("↗️ Open Nordex IR Reports Archive", "https://ir.nordex-online.com/websites/Nordex/English/3000/publications.html", width="stretch")
 
         if not verified.empty:
             st.markdown("##### ✅ Approved & Citable Claims:")
@@ -273,7 +252,7 @@ def render_data_trust_center():
     if not legal_df.empty:
         summary_cols = ["law_name", "paragraph", "topic", "translation_verified", "translation_model", "back_translation_similarity"]
         avail_cols = [c for c in summary_cols if c in legal_df.columns]
-        st.dataframe(legal_df[avail_cols], use_container_width=True, hide_index=True)
+        st.dataframe(legal_df[avail_cols], width="stretch", hide_index=True)
 
         with st.expander("🔍 Inspect Full Statutory Text & Official Federal Law Links"):
             for _, lrow in legal_df.iterrows():
@@ -310,7 +289,7 @@ def render_data_trust_center():
             return ""
 
         styled_log = pipeline_log.style.map(style_status, subset=["status"])
-        st.dataframe(styled_log, use_container_width=True, hide_index=True)
+        st.dataframe(styled_log, width="stretch", hide_index=True)
     else:
         st.info("No pipeline run records logged.")
 

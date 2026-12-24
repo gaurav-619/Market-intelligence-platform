@@ -252,7 +252,7 @@ def render_storage_colocation():
         margin={"r": 20, "t": 10, "l": 0, "b": 0},
     )
 
-    chart_event = st.plotly_chart(fig_scatter, use_container_width=True, on_select="rerun", selection_mode="points", key="bess_scatter_chart")
+    chart_event = st.plotly_chart(fig_scatter, width="stretch", on_select="rerun", selection_mode="points", key="bess_scatter_chart")
     
     if chart_event and "selection" in chart_event and chart_event["selection"].get("points"):
         pts = chart_event["selection"]["points"]
@@ -330,7 +330,7 @@ def render_storage_colocation():
 
         st.dataframe(
             display_table[ordered_cols],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
         st.caption(f"Showing {len(assets_df)} co-located BESS assets in official MaStR registry.")

@@ -14,13 +14,30 @@ from datetime import datetime, date
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "db", "wind_intelligence.duckdb")
 
 
-def init_db():
+def restore_primary_keys(conn):
+    """Repair older compact exports created with CREATE TABLE AS SELECT."""
+    keys = {
+        "sources": "source_id", "plz_bundesland": "plz", "wind_plants": "mastr_id",
+        "storage_units": "mastr_id", "bess_summary": "bundesland", "snapshots": "snapshot_id",
+        "pipeline_runs": "run_id", "document_chunks": "chunk_id",
+        "extracted_claims": "claim_id", "legal_citations": "citation_id",
+    }
+    existing = {r[0] for r in conn.execute("SHOW TABLES").fetchall()}
+    keyed = {r[0] for r in conn.execute(
+        "SELECT table_name FROM duckdb_constraints() WHERE constraint_type = 'PRIMARY KEY' AND database_name = current_database()"
+    ).fetchall()}
+    for table in (existing - keyed) & keys.keys():
+        conn.execute(f"ALTER TABLE {table} ADD PRIMARY KEY ({keys[table]})")
+
+
+def init_db(db_path=DB_PATH):
     """
     Connect to db/wind_intelligence.duckdb and create all tables.
     Install and load the DuckDB VSS extension for vector similarity search.
     """
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = duckdb.connect(DB_PATH)
+    os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+    conn = duckdb.connect(str(db_path))
+    restore_primary_keys(conn)
 
     # 1. Source registry
     conn.execute("""
@@ -230,21 +247,21 @@ def init_db():
 
     # Seed the sources table
     conn.execute("""
-        INSERT OR REPLACE INTO sources VALUES
+        INSERT OR IGNORE INTO sources VALUES
         ('mastr_wind', 'Marktstammdatenregister - Wind', 'official', 1, 'official_registry',
          'https://www.marktstammdatenregister.de/MaStR', 'monthly', NULL,
          'Official German energy plant registry, Bundesnetzagentur')
     """)
 
     conn.execute("""
-        INSERT OR REPLACE INTO sources VALUES
+        INSERT OR IGNORE INTO sources VALUES
         ('plz_lookup', 'PLZ to Bundesland Reference', 'reference', 1, 'reference',
          'https://www.suche-postleitzahl.org/downloads', 'static', NULL,
          'Static postal code to federal state mapping')
     """)
 
     conn.execute("""
-        INSERT OR REPLACE INTO sources VALUES
+        INSERT OR IGNORE INTO sources VALUES
         ('nordex_press', 'Nordex Press Releases', 'company_claim', 2, 'company_claim',
          'https://www.nordex-online.com/de/investor-relations/pressemitteilungen/',
          'quarterly', NULL,
@@ -252,7 +269,7 @@ def init_db():
     """)
 
     conn.execute("""
-        INSERT OR REPLACE INTO sources VALUES
+        INSERT OR IGNORE INTO sources VALUES
         ('mastr_storage', 'Marktstammdatenregister - Battery Storage', 'official', 1, 'official_registry',
          'https://www.marktstammdatenregister.de/MaStR', 'monthly', NULL,
          'Official German energy storage registry, Bundesnetzagentur')
@@ -369,8 +386,8 @@ def load_storage_units(df, conn):
 def link_storage_to_wind(conn):
     """
     Match storage units to wind plants to identify co-located BESS assets.
-    Primary key: direct link field if present.
-    Best available proxy: matching on (operator_mastr_id, postal_code) and (operator_name, postal_code).
+    Require the same nonempty operator ID and a valid matching postcode.
+    This is a screening proxy. It does not establish a shared grid connection.
     Updates storage_units.co_located_wind and matched_wind_mastr_id.
     Reports:
       - Total storage units found
@@ -391,16 +408,11 @@ def link_storage_to_wind(conn):
                 s.mastr_id as storage_mastr_id,
                 MIN(w.mastr_id) as wind_mastr_id
             FROM storage_units s
-            JOIN wind_plants w ON (
-                (s.operator_mastr_id IS NOT NULL AND w.operator_mastr_id IS NOT NULL 
-                 AND s.operator_mastr_id = w.operator_mastr_id 
-                 AND s.postleitzahl = w.postleitzahl)
-                OR
-                (s.operator_name IS NOT NULL AND w.operator_name IS NOT NULL
-                 AND s.operator_name = w.operator_name
-                 AND s.operator_name_resolved = TRUE AND w.operator_name_resolved = TRUE
-                 AND s.postleitzahl = w.postleitzahl)
-            )
+            JOIN wind_plants w ON s.operator_mastr_id = w.operator_mastr_id
+                               AND s.postleitzahl = w.postleitzahl
+            WHERE TRIM(s.operator_mastr_id) <> ''
+              AND regexp_full_match(s.postleitzahl, '[0-9]{5}')
+              AND s.postleitzahl <> '00000'
             GROUP BY s.mastr_id
         ) sub
         WHERE storage_units.mastr_id = sub.storage_mastr_id

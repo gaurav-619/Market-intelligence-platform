@@ -1,1 +1,1 @@
-# Wind Intelligence Platform - App Module
+# Energy Market Intelligence Platform - App Module

@@ -1,13 +1,13 @@
-# Wind Intelligence Platform
+# Energy Market Intelligence Platform
 
 > **Institutional Market Intelligence Platform for Germany's Onshore Wind Infrastructure, Permitting Pipeline, Corporate Asset Ownership, and Co-Located Battery Energy Storage (BESS).**
 
-🌐 **Live Web Application:** [Streamlit Cloud Deployment](https://gtp-wind-intelligence-dm3mfa7b5ebx5xrh3rquvj.streamlit.app/)
+🌐 **Live Web Application:** Deployed on [Streamlit Community Cloud](https://share.streamlit.io/) *(update URL here after renaming your Streamlit Cloud app)*
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://gtp-wind-intelligence-dm3mfa7b5ebx5xrh3rquvj.streamlit.app/)
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://share.streamlit.io/)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![DuckDB OLAP](https://img.shields.io/badge/DuckDB-In--Process%20Columnar-FFF000.svg)](https://duckdb.org/)
-[![Streamlit UI](https://img.shields.io/badge/Streamlit-1.36%2B-FF4B4B.svg)](https://streamlit.io/)
+[![Streamlit UI](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B.svg)](https://streamlit.io/)
 [![Regulatory Data](https://img.shields.io/badge/Data-BNetzA%20MaStR-008080.svg)](https://www.marktstammdatenregister.de/)
 [![Statutory Audit](https://img.shields.io/badge/Statutory-§%2025%20EEG-green.svg)](https://www.gesetze-im-internet.de/eeg_2014/__25.html)
 
@@ -21,11 +21,11 @@ Evaluating renewable energy investments, M&A portfolios, and repowering pipeline
 - Calculate statutory subsidy expiration dates under the Renewable Energy Sources Act (*EEG*) turbine by turbine.
 - Cross-reference unstructured corporate disclosures, interim reports, and press releases without audit trails.
 
-**The Wind Intelligence Platform replaces this manual, error-prone workflow with an automated, live intelligence suite:**
-- **Automated Registry Ingestion:** Ingests and processes 38,488 wind assets (30,358 operating at 71.0 GW; 8,130 pipeline units at 33.1 GW) and 2.8M storage records into an optimized, in-process 5.26 MB DuckDB warehouse.
+**The Energy Market Intelligence Platform replaces this manual, error-prone workflow with an automated, live intelligence suite:**
+- **Automated Registry Ingestion:** Ingests and processes 38,488 wind assets (30,358 operating at 71.01 GW; 8,130 planned pipeline units at 49.84 GW) and 2.8M storage records into an optimized, in-process 9.26 MB DuckDB warehouse.
 - **Deterministic Operator Resolution:** Digitalizes corporate hierarchy mapping by resolving 93.0% of the operating commercial fleet from decentralized project SPVs to consolidated parent utilities (e.g., RWE, EnBW, Alterric, wpd, PROKON).
 - **Statutory Subsidy Cliff Screener:** Automatically models statutory remuneration under § 25 EEG, pinpointing Germany's **14.1 GW post-EEG subsidy cliff** (11,053 operating turbines) exposed to unhedged merchant power prices.
-- **Hybrid Storage Optimization:** Programmatically screens 637 wind-co-located battery storage (BESS) units to identify co-located assets mitigating negative price curtailment (*Abregelung*).
+- **Hybrid Storage Optimization:** Programmatically screens 626 wind-co-located battery storage (BESS) matches (593 operating, 33 planned) using strict operator ID and postal code matching to identify co-located assets mitigating negative price curtailment (*Abregelung*).
 - **Dual-Tier Audit Governance:** Enforces rigorous provenance tracking separating official statutory registry ground truth (Tier 1) from preliminary corporate claims (Tier 2).
 
 ---
@@ -72,7 +72,7 @@ Evaluating renewable energy investments, M&A portfolios, and repowering pipeline
 * The dashboard displays both metrics side-by-side with color-coded contextual badges to prevent misleading due diligence conclusions.
 
 ### C. Co-Located Battery Storage (BESS) & BNetzA MaStR Matching
-* **Operating Fleet:** **54.5 MW across 637 wind-co-located battery units** (mean unit size ~90 kW).
+* **Operating Fleet:** **54.2 MW across 593 operating wind-co-located battery units** (mean unit size ~91 kW), plus **99.7 MW across 33 planned units** (626 total strict co-located matches in the current snapshot).
 * **Deterministic Matching Rule:** Strict joint condition `(operator_mastr_id = wind_operator_id AND postleitzahl = wind_plz)`. Residential rooftop batteries are naturally excluded because homeowners own zero wind turbines.
 * **Federal Government Verification:** Unit `SEE906749239827` (*Stromspeicher Jesow*, 25 MW, PLZ 19260) matched to wind turbine `SEE905058508594` (*WPK_09*, 3.9 MW), operated by `Windpark Kloddram GmbH` (`ABR927157249000`).
 * **Official Registry Proof:** [BNetzA MaStR Record 8624153](https://www.marktstammdatenregister.de/MaStR/Einheit/Detail/IndexOeffentlich/8624153) | [Verification Artifact](docs/screenshots/bnetza_mastr_proof_general.png).
@@ -98,9 +98,9 @@ For detailed technical specifications, mathematical formulas, and audit logs, re
 
 | Layer | Technology | Function |
 | :--- | :--- | :--- |
-| **Database** | **DuckDB** (`v0.10+`) | Optimized 5.26 MB in-process columnar database providing sub-second aggregations over 38,000+ wind and co-located storage records. |
+| **Database** | **DuckDB** (`v1.5.2+`) | Optimized 9.26 MB in-process columnar database providing sub-second aggregations over 38,000+ wind and co-located storage records. |
 | **Backend** | **Python** (`3.11+`) | Vectorized processing with Pandas, NumPy, and regulatory parsing utilities. |
-| **Presentation** | **Streamlit** (`v1.36+`) | Zero-sidebar institutional interface using top navigation (`st.navigation(..., position="top")`). |
+| **Presentation** | **Streamlit** (`v1.50+`) | Zero-sidebar institutional interface using top navigation (`st.navigation(..., position="top")`). |
 | **Visualizations** | **Plotly** (`v5.18+`) | Interactive choropleths, grouped horizontal bar charts, and synchronized scatter plots. |
 | **Design System** | **Tailored Dark Theme** | Curated palette (`#0F172A` Slate Dark, `#0284C7` Cyan Blue, `#10B981` Emerald, `#F59E0B` Amber) via `.streamlit/config.toml` and `app/utils/theme.py`. |
 
@@ -150,18 +150,17 @@ python scripts/verify_check.py
 
 ## 7. How to Deploy Live to the Web
 
-The repository is configured for deployment with a lean 5.26 MB DuckDB database (no multi-gigabyte raw CSV uploads required).
+The repository is configured for deployment with a lean 9.26 MB DuckDB database (no multi-gigabyte raw CSV uploads required).
 
 ### Option A: Streamlit Community Cloud (Live Production)
 
-The application is deployed and running live:
-👉 **[Launch Live Web Application](https://gtp-wind-intelligence-dm3mfa7b5ebx5xrh3rquvj.streamlit.app/)**
+The application is configured for one-click deployment on [Streamlit Community Cloud](https://share.streamlit.io/). *(Update this link once your renamed app URL is live.)*
 
 To deploy your own fork:
 1. Fork or clone this repository to your GitHub account (`gaurav-619/wind-intelligence-platform`).
 2. Log into [share.streamlit.io](https://share.streamlit.io/).
 3. Select repo: `gaurav-619/wind-intelligence-platform`, Branch: `main`, Main file path: `app/main.py`.
-4. Click **Deploy!**. Because `db/wind_intelligence.duckdb` is optimized to 5.26 MB, the application boots in ~45 seconds.
+4. Click **Deploy!**. Because `db/wind_intelligence.duckdb` is optimized to 9.26 MB, the application boots in ~45 seconds.
 
 ---
 
@@ -185,7 +184,7 @@ docker run -p 8501:8501 wind-intelligence-platform
 ┌────────────────────────────────────────────────────────────────────────┐
 │ TIER 1 — OFFICIAL REGULATORY REGISTRY (100% FACT-GRADE)                │
 │ Sourced from Bundesnetzagentur Marktstammdatenregister (MaStR)         │
-│ • Metered grid assets (38,488 wind turbines, 637 co-located BESS)      │
+│ • Metered & planned grid assets (38,488 wind, 593 op / 33 planned BESS)│
 │ • 93.0% operator resolution rate for operating commercial fleet        │
 │ • Statutory § 25 EEG 20-year commissioning date calculations           │
 │ • Cleared for direct citation in partner presentations & models        │

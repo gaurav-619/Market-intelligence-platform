@@ -1,4 +1,4 @@
-# Wind Intelligence Platform — Comprehensive System Architecture & Technical Master Blueprint
+# Energy Market Intelligence Platform — Comprehensive System Architecture & Technical Master Blueprint
 
 > **Target Audience:** Anyone reading this codebase for the first time—from a junior software engineer or data scientist to senior renewable energy investment partners.  
 > **Mission:** An end-to-end, zero-ambiguity reference explaining **what** was built, **why** every technology was selected, **how** every Python function and SQL table works, **what the exact business results are**, and **how the German regulatory and legislative scenario directly maps to the database values**.
@@ -18,7 +18,7 @@
    - 2.1 Market Landscape: Capacity Distribution & Commissioning Trajectories (38,488 Turbines)
    - 2.2 Development Pipeline & Permitting Radar: Permitting Velocity & Forward Realization (49.8 GW Pipeline & 26.3 Months)
    - 2.3 Operator Intelligence & Repowering Radar: Operator Concentration, Parent Rollup & EEG Subsidy Cliff (Top 20 & 13.1 GW Repowering Cliff)
-   - 2.4 Storage Co-Location Screener: Battery Energy Storage Systems (BESS) Co-Location (54.51 MW Co-located)
+   - 2.4 Storage Co-Location Screener: Battery Energy Storage Systems (BESS) Co-Location (54.22 MW Operating Co-located)
    - 2.5 Tier 2 Disclosures: Commercial OEM Financial & Operational Intelligence (Nordex Q1 2024 Claims)
 3. [System Architecture & The Two-Tier Data Governance Architecture](#3-system-architecture--the-two-tier-data-governance-architecture)
    - 3.1 High-Level Architecture Diagram (Mermaid)
@@ -97,7 +97,7 @@ Germany's energy transition (*Energiewende*) is anchored in the Renewable Energy
 - **Annual Addition Requirement:** Germany must add **~8 to 10 GW of net new onshore capacity every year** between 2024 and 2030.
 
 ### 1.2 Target vs. Actual: Where Germany Stands Today (71.0 GW vs. 115 GW)
-In Wind Intelligence Platform, our Tier 1 pipeline analyzes **38,488 real onshore wind turbines** directly from the German master registry. The data reveals:
+In Energy Market Intelligence Platform, our Tier 1 pipeline analyzes **38,488 real onshore wind turbines** directly from the German master registry. The data reveals:
 - **Current Operating Capacity:** **71,014.5 MW (~71.0 GW)** across **30,358 operating turbines**.
 - **Expansion Gap to 2030 Target:** **44.0 GW** still needs to be built and energized over the next ~4.5 years.
 - **The Pipeline Surplus:** Our system counts **49,836.2 MW (~49.8 GW)** across **8,130 planned turbines** registered in the government database.
@@ -178,7 +178,7 @@ German financial and technical disclosures follow different typography from Engl
 
 ## 2. Executive Summary & Strategic Questions Answered (With Exact Results)
 
-Wind Intelligence Platform answers three critical investment questions using **real German government data** and **OpenRouter LLM fact extraction**:
+Energy Market Intelligence Platform answers three critical investment questions using **real German government data** and **OpenRouter LLM fact extraction**:
 
 ### 2.1 Market Landscape: Capacity Distribution & Commissioning Trajectories (38,488 Real Turbines)
 > **Strategic Question 1:** *Which German Bundesländer have the most installed onshore wind capacity, and what is their historical growth trajectory?*
@@ -274,12 +274,12 @@ German wind farms are legally organized as decentralized project SPVs (e.g., *Gm
 - **Imminent Amber Alert Window (18–20 Years):** An additional **3,311.6 MW (~3.3 GW)** across **1,747 turbines** are within 24 months of subsidy expiration, bringing the total repowering target pipeline ($\ge 18$ years) to **16,388.9 MW (~16.4 GW) across 12,271 turbines**.
 - **Top Expired Repowering Target States (>20 Years):** Niedersachsen (3.24 GW / 2,659 units), Brandenburg (2.34 GW / 1,621 units), Sachsen-Anhalt (1.76 GW / 1,202 units), and NRW (1.55 GW / 1,432 units).
 
-### 2.4 Storage Co-Location Screener: Battery Energy Storage Systems (BESS) Co-Location (54.51 MW Co-located)
+### 2.4 Storage Co-Location Screener: Battery Energy Storage Systems (BESS) Co-Location (54.22 MW Operating Co-located)
 > **Strategic Question 4:** *How is utility-scale and commercial BESS being co-located alongside onshore wind in Germany, and where are the co-location white spaces?*
 
 From the ingestion and proxy linking of **2,809,733 battery storage units** (*EinheitenStromSpeicher*) matched on `(operator_mastr_id, postal_code)`:
 1. **Current National Co-Location Baseline:**
-   - **Total Co-Located BESS Capacity:** **54.51 MW** across **637 battery units** (603 commercial/utility sites).
+   - **Total Operating Co-Located BESS Capacity:** **54.22 MW** across **593 operating battery units** (plus **99.66 MW** across **33 planned units**; **626 total strict matches**).
    - **National Co-Location Share:** **0.08%** of Germany's operating wind capacity is currently co-located with BESS.
    - **Strategic Finding:** Wind-storage hybridization in Germany is in its **extreme infancy**. Almost all commercial BESS deployment to date has been standalone grid-scale arbitrage or solar-plus-storage, leaving wind co-location as a massive untapped value driver for negative-price curtailment mitigation.
 2. **State-Level Co-Location Rankings:**
@@ -364,7 +364,7 @@ flowchart TD
         UI_MKT["Market Landscape (app/views/market_landscape.py)<br/>• Commissioning timeline (2000-2026)<br/>• GeoJSON Choropleth density map<br/>• Bundesland rankings & historical trajectories"]
         UI_RAD["Pipeline Radar (app/views/pipeline_radar.py)<br/>• Permitting cycle time traffic lights<br/>• 49.8 GW planned vs installed<br/>• Synchronized project drill-down"]
         UI_OPS["Operator Intelligence (app/views/operator_intelligence.py)<br/>• Parent Group vs Legal Entity rollup<br/>• Top 20 concentration analysis<br/>• 13.1 GW EEG repowering cliff (§ 25 EEG)"]
-        UI_BES["Storage Co-Location (app/views/storage_colocation.py)<br/>• 54.5 MW co-located wind+BESS screener<br/>• Regional hybridization white spaces"]
+        UI_BES["Storage Co-Location (app/views/storage_colocation.py)<br/>• 54.2 MW operating co-located wind+BESS screener<br/>• Regional hybridization white spaces"]
         UI_TRU["Data Trust Center (app/views/data_trust_center.py)<br/>• Complete DuckDB pipeline audit logs<br/>• Dual-language statutory citations<br/>• Human-in-the-loop claim verification"]
     end
 
@@ -405,7 +405,7 @@ Every dependency in [`requirements.txt`](file:///c:/Users/goura/Documents/Projec
 
 ```
 +-----------------------------------------------------------------------------------+
-| WIND INTELLIGENCE PLATFORM COMPONENT ARCHITECTURE                                      |
+| ENERGY MARKET INTELLIGENCE PLATFORM COMPONENT ARCHITECTURE                             |
 +-----------------------------------------------------------------------------------+
 |  Analytical Warehouse: DuckDB 1.1+ (Columnar Vector Engine)                       |
 |  Vector Search:        DuckDB VSS Extension (array_cosine_similarity + HNSW)      |
@@ -657,7 +657,7 @@ CREATE TABLE IF NOT EXISTS bess_summary (
      - Loads 2.8M cleaned battery storage units into dedicated `storage_units` table.
   4. `link_storage_to_wind(conn=None) -> int`:
      - Executes high-confidence proxy match for BESS co-location on `(operator_mastr_id, postal_code)` and normalized corporate entity names.
-     - Flags `co_located_wind = TRUE` and links `matched_wind_mastr_id`, isolating **637 co-located BESS assets (54.51 operating MW)**.
+     - Flags `co_located_wind = TRUE` and links `matched_wind_mastr_id`, isolating **626 strict co-located BESS matches (593 operating at 54.22 MW; 33 planned at 99.66 MW)**.
   5. `log_pipeline_run(conn, step, records_processed, source_id, status, notes)`:
      - Universally logs pipeline execution timestamps, statuses, and record counts into `pipeline_runs`.
 
@@ -729,7 +729,7 @@ The application is built on Streamlit 1.50+ using an atomic, top-navigation arch
 
 ### 7.8 Storage Co-Location Screener (`app/views/storage_colocation.py`)
 - **Subtitle:** *Where is battery storage co-deployed with wind generation? Which regional hubs offer the strongest grid-connection capacity for hybrid BESS retrofit?*
-- Evaluates operating co-located BESS (54.5 MW across 637 battery units, 0.08% penetration) and forward planned storage pipeline.
+- Evaluates operating co-located BESS (54.2 MW across 593 operating units, 0.08% penetration) and forward planned storage pipeline (33 units, 99.7 MW).
 - Features an interactive click-to-filter scatter plot (Wind MW vs. BESS MW) synchronized with a state selector and asset screener table.
 
 ### 7.9 Data Trust Center (`app/views/data_trust_center.py`)

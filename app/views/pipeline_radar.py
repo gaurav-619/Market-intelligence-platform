@@ -249,7 +249,7 @@ def render_pipeline_radar():
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
             margin={"r": 35, "t": 20, "l": 0, "b": 0},
         )
-        st.plotly_chart(fig_permit, use_container_width=True)
+        st.plotly_chart(fig_permit, width="stretch")
         st.caption(
             f"🔵 **Historical Completed COD** (Snapshot Baseline) &nbsp;|&nbsp; "
             f"🟢 **Forward Pipeline Fast-track:** < 25 mo &nbsp;|&nbsp; 🟡 **Standard:** 25–27 mo &nbsp;|&nbsp; 🔴 **Congested:** > 27 mo &nbsp;&nbsp;|&nbsp;&nbsp; "
@@ -312,7 +312,7 @@ def render_pipeline_radar():
 
         chart_event = st.plotly_chart(
             fig_compare,
-            use_container_width=True,
+            width="stretch",
             on_select="rerun",
             selection_mode="points",
             key="pipeline_compare_chart"
@@ -398,7 +398,7 @@ def render_pipeline_radar():
             })
             st.dataframe(
                 detail_display[["MaStR Unit ID", "Turbine / Project Name", "Operating Entity", "Net MW", "Gross MW", "Expected COD", "Postal Code"]],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
             st.caption(f"Showing top {len(detail_query)} planned wind units in {active_state} sorted by capacity.")

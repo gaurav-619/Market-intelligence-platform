@@ -7,7 +7,7 @@
 
 ## Executive Summary
 
-This reference document provides an authoritative, fresh mathematical and legal reconciliation of two critical data integrity questions within the Wind Intelligence Platform platform:
+This reference document provides an authoritative, fresh mathematical and legal reconciliation of two critical data integrity questions within the Energy Market Intelligence Platform:
 1. **The EEG Expiration Split:** Reconciles the conflicting figures between **13,077.3 MW / 10,524 turbines** (Overview KPI card) and **14,084.9 MW / 11,053 turbines** (Operator Intelligence Repowering Cliff banner), detailing the exact statutory reason (§ 25 EEG) and SQL definitions behind the 529-turbine / 1,007.6-MW delta.
 2. **Bayern & Southern Permitting Durations:** Reconciles the historical snapshot figure (**21.0 months / 630 days**) against the analytical finding that **southern states exceed 30 months**, proving with fresh SQL and raw MaStR date pairs that active Bavarian pipeline projects average **30.5 months** (914 days median), with **58.9%** of planned projects (249 of 423 units; 58.6% across all 425 registry units with positive lead times) exceeding 30 months (up to 49.0 months).
 

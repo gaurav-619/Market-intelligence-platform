@@ -1,1 +1,1 @@
-# Wind Intelligence Platform - Utils Module
+# Energy Market Intelligence Platform - Utils Module

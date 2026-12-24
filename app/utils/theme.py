@@ -1,6 +1,6 @@
 """
 app/utils/theme.py
-Design System & Shared Visual Tokens for Wind Intelligence Platform.
+Design System & Shared Visual Tokens for Energy Market Intelligence Platform.
 
 Defines:
 - Standard color palette with reconciled amber (#F59E0B)
