@@ -22,10 +22,10 @@ Evaluating renewable energy investments, M&A portfolios, and repowering pipeline
 - Cross-reference unstructured corporate disclosures, interim reports, and press releases without audit trails.
 
 **The Energy Market Intelligence Platform replaces this manual, error-prone workflow with an automated, live intelligence suite:**
-- **Automated Registry Ingestion:** Ingests and processes 38,488 wind assets (30,358 operating at 71.01 GW; 8,130 planned pipeline units at 49.84 GW) and 2.8M storage records into an optimized, in-process 9.26 MB DuckDB warehouse.
-- **Deterministic Operator Resolution:** Digitalizes corporate hierarchy mapping by resolving 93.0% of the operating commercial fleet from decentralized project SPVs to consolidated parent utilities (e.g., RWE, EnBW, Alterric, wpd, PROKON).
-- **Statutory Subsidy Cliff Screener:** Automatically models statutory remuneration under § 25 EEG, pinpointing Germany's **14.1 GW post-EEG subsidy cliff** (11,053 operating turbines) exposed to unhedged merchant power prices.
-- **Hybrid Storage Optimization:** Programmatically screens 626 wind-co-located battery storage (BESS) matches (593 operating, 33 planned) using strict operator ID and postal code matching to identify co-located assets mitigating negative price curtailment (*Abregelung*).
+- **Automated Registry Ingestion:** Ingests and processes 39,433 wind assets (30,681 operating at 73.19 GW; 8,752 planned pipeline units at 54.29 GW) and wind-linked storage records from the live **2026-12-24** BNetzA MaStR release into an in-process 18.26 MB DuckDB warehouse.
+- **Deterministic Operator Resolution:** Digitalizes corporate hierarchy mapping by resolving 93.05% of the operating commercial fleet (28,549 / 30,681 turbines) from decentralized project SPVs to consolidated parent utilities (e.g., RWE, EnBW, Alterric, wpd, PROKON).
+- **Statutory Subsidy Cliff Screener:** Automatically models statutory remuneration under § 25 EEG, pinpointing Germany's **13.9 GW post-EEG subsidy cliff** (10,956 operating turbines) exposed to unhedged merchant power prices.
+- **Hybrid Storage Optimization:** Programmatically screens 662 wind-co-located battery storage (BESS) matches (622 operating at 70.67 MW, 40 planned at 107.74 MW) using strict operator ID and postal code matching (`0` operator-ID mismatches) to identify co-located assets mitigating negative price curtailment (*Abregelung*).
 - **Dual-Tier Audit Governance:** Enforces rigorous provenance tracking separating official statutory registry ground truth (Tier 1) from preliminary corporate claims (Tier 2).
 
 ---
@@ -58,21 +58,21 @@ Evaluating renewable energy investments, M&A portfolios, and repowering pipeline
 
 ---
 
-## 3. Key Audited Figures & Regulatory Ground Truth
+## 3. Key Audited Figures & Regulatory Ground Truth (Snapshot: `2026-12-24`)
 
 ### A. The 20-Year EEG Subsidy Cliff (§ 25 Abs. 1 Satz 3 EEG)
-* **Statutory Calendar-Year Cutoff (Platform Standard):** **14,084.9 MW (14.1 GW) across 11,053 turbines**  
+* **Statutory Calendar-Year Cutoff (Platform Standard):** **13,931.7 MW (13.9 GW) across 10,956 turbines**  
   Under German energy law (§ 25 EEG), statutory feed-in tariffs run for 20 calendar years plus the commissioning year (`YEAR(inbetriebnahmedatum) <= YEAR(CURRENT_DATE) - 20`, i.e. `<= 2006`).
-* **Rolling 20-Year Day Cutoff (Secondary Lens):** **13,077.3 MW (13.1 GW) across 10,524 turbines** (`inbetriebnahmedatum <= CURRENT_DATE - INTERVAL 20 YEAR`).
-* Both figures are synchronized and cross-referenced in [`docs/EEG_SPLIT_AND_BAYERN_PERMITTING_AUDIT.md`](docs/EEG_SPLIT_AND_BAYERN_PERMITTING_AUDIT.md).
+* **Rolling 20-Year Day Cutoff (Secondary Lens):** **13,698.5 MW (13.7 GW) across 10,831 turbines** (`inbetriebnahmedatum <= CURRENT_DATE - INTERVAL 20 YEAR`).
+* Both definitions are reconciled in [`docs/EEG_SPLIT_AND_BAYERN_PERMITTING_AUDIT.md`](docs/EEG_SPLIT_AND_BAYERN_PERMITTING_AUDIT.md) (historical baseline snapshot `2026-09-27`).
 
 ### B. Dual-Lens Permitting Cycle Times in Bavaria (Bayern)
 * **Historical Commissioned Baseline:** **21.0 months** (🟢 Green / Fast) for projects that already reached COD.
-* **Active Forward Pipeline:** **30.5 months** (🔴 Red / Bottleneck, `>27 mo`), reflecting expanded BImSchG environmental reviews and 10H legacy friction (+9.5 mo shift).
+* **Active Forward Pipeline:** **30.4 months** median across 474 planned Bavarian units (🔴 Red / Bottleneck, `>27 mo`), reflecting expanded BImSchG environmental reviews and 10H legacy friction.
 * The dashboard displays both metrics side-by-side with color-coded contextual badges to prevent misleading due diligence conclusions.
 
 ### C. Co-Located Battery Storage (BESS) & BNetzA MaStR Matching
-* **Operating Fleet:** **54.2 MW across 593 operating wind-co-located battery units** (mean unit size ~91 kW), plus **99.7 MW across 33 planned units** (626 total strict co-located matches in the current snapshot).
+* **Operating Fleet:** **70.7 MW across 622 operating wind-co-located battery units** (mean unit size ~114 kW), plus **107.7 MW across 40 planned units** (662 total strict co-located matches in the `2026-12-24` snapshot).
 * **Deterministic Matching Rule:** Strict joint condition `(operator_mastr_id = wind_operator_id AND postleitzahl = wind_plz)`. Residential rooftop batteries are naturally excluded because homeowners own zero wind turbines.
 * **Federal Government Verification:** Unit `SEE906749239827` (*Stromspeicher Jesow*, 25 MW, PLZ 19260) matched to wind turbine `SEE905058508594` (*WPK_09*, 3.9 MW), operated by `Windpark Kloddram GmbH` (`ABR927157249000`).
 * **Official Registry Proof:** [BNetzA MaStR Record 8624153](https://www.marktstammdatenregister.de/MaStR/Einheit/Detail/IndexOeffentlich/8624153) | [Verification Artifact](docs/screenshots/bnetza_mastr_proof_general.png).
@@ -91,6 +91,7 @@ For detailed technical specifications, mathematical formulas, and audit logs, re
 | **[`docs/SYSTEM_ARCHITECTURE_AND_DEEP_DIVE.md`](docs/SYSTEM_ARCHITECTURE_AND_DEEP_DIVE.md)** | Deep-dive on DuckDB columnar OLAP engine, MaStR joins, parent rollup heuristics, and multilingual RAG pipelines. |
 | **[`docs/PIPELINE_EXECUTION_LOG.md`](docs/PIPELINE_EXECUTION_LOG.md)** | Pipeline run history, SHA-256 integrity hashes, row ingestion rates, and stage runtimes. |
 | **[`docs/VERIFICATION_AUDIT_REPORT.md`](docs/VERIFICATION_AUDIT_REPORT.md)** | Automated test results validating database constraints, widget decoupling, and error handling. |
+| **[`docs/FUTURE_SCALING_AND_ARCHITECTURE_NOTES.md`](docs/FUTURE_SCALING_AND_ARCHITECTURE_NOTES.md)** | Notes for scaling beyond GitHub Actions + DuckDB (incremental ingestion, Parquet/Medallion, cloud storage, orchestrators). |
 
 ---
 
@@ -98,7 +99,8 @@ For detailed technical specifications, mathematical formulas, and audit logs, re
 
 | Layer | Technology | Function |
 | :--- | :--- | :--- |
-| **Database** | **DuckDB** (`v1.5.2+`) | Optimized 9.26 MB in-process columnar database providing sub-second aggregations over 38,000+ wind and co-located storage records. |
+| **Database** | **DuckDB** (`v1.5.2+`) | In-process 18.26 MB columnar database providing fast aggregations over 39,400+ wind and co-located storage records (`2026-12-24` snapshot). |
+| **Pipeline Automation** | **GitHub Actions + `aria2c`** | Automated monthly refresh (`cron: '0 6 1 * *'`) with release date pre-check, parallel `aria2c` download with retry/resume fallback, and UTF-16/UTF-8 XML byte-filtering (~10 min full run). |
 | **Backend** | **Python** (`3.11+`) | Vectorized processing with Pandas, NumPy, and regulatory parsing utilities. |
 | **Presentation** | **Streamlit** (`v1.50+`) | Zero-sidebar institutional interface using top navigation (`st.navigation(..., position="top")`). |
 | **Visualizations** | **Plotly** (`v5.18+`) | Interactive choropleths, grouped horizontal bar charts, and synchronized scatter plots. |
@@ -114,8 +116,8 @@ For detailed technical specifications, mathematical formulas, and audit logs, re
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/<your-username>/wind-intelligence-platform.git
-cd wind-intelligence-platform
+git clone https://github.com/gaurav-619/Market-intelligence-platform.git
+cd Market-intelligence-platform
 ```
 
 ### 2. Create and Activate Virtual Environment
@@ -150,17 +152,17 @@ python scripts/verify_check.py
 
 ## 7. How to Deploy Live to the Web
 
-The repository is configured for deployment with a lean 9.26 MB DuckDB database (no multi-gigabyte raw CSV uploads required).
+The repository is configured for deployment with a self-contained 18.26 MB DuckDB database (no multi-gigabyte raw CSV uploads required).
 
 ### Option A: Streamlit Community Cloud (Live Production)
 
 The application is configured for one-click deployment on [Streamlit Community Cloud](https://share.streamlit.io/). *(Update this link once your renamed app URL is live.)*
 
 To deploy your own fork:
-1. Fork or clone this repository to your GitHub account (`gaurav-619/wind-intelligence-platform`).
+1. Fork or clone this repository to your GitHub account (`gaurav-619/Market-intelligence-platform`).
 2. Log into [share.streamlit.io](https://share.streamlit.io/).
-3. Select repo: `gaurav-619/wind-intelligence-platform`, Branch: `main`, Main file path: `app/main.py`.
-4. Click **Deploy!**. Because `db/wind_intelligence.duckdb` is optimized to 9.26 MB, the application boots in ~45 seconds.
+3. Select repo: `gaurav-619/Market-intelligence-platform`, Branch: `main`, Main file path: `app/main.py`.
+4. Click **Deploy!**. Because `db/wind_intelligence.duckdb` is self-contained (18.26 MB), no external database server is needed.
 
 ---
 
@@ -184,8 +186,8 @@ docker run -p 8501:8501 wind-intelligence-platform
 ┌────────────────────────────────────────────────────────────────────────┐
 │ TIER 1 — OFFICIAL REGULATORY REGISTRY (100% FACT-GRADE)                │
 │ Sourced from Bundesnetzagentur Marktstammdatenregister (MaStR)         │
-│ • Metered & planned grid assets (38,488 wind, 593 op / 33 planned BESS)│
-│ • 93.0% operator resolution rate for operating commercial fleet        │
+│ • Metered & planned grid assets (39,433 wind, 622 op / 40 planned BESS)│
+│ • 93.05% operator resolution rate for operating commercial fleet       │
 │ • Statutory § 25 EEG 20-year commissioning date calculations           │
 │ • Cleared for direct citation in partner presentations & models        │
 └────────────────────────────────────────────────────────────────────────┘
