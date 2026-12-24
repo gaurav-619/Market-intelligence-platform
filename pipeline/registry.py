@@ -3,6 +3,8 @@ import csv
 from datetime import date, datetime
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import time
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
@@ -18,6 +20,9 @@ Inbetriebnahmedatum EinheitBetriebsstatus Energietraeger NameStromerzeugungseinh
 Bruttoleistung Nettonennleistung WindAnLandOderAufSee Batterietechnologie""".split()
 CODES = {"Bundesland", "Energietraeger", "EinheitBetriebsstatus",
          "WindAnLandOderAufSee", "Batterietechnologie"}
+_STORAGE_END = b"</EinheitStromSpeicher>"
+_STORAGE_START = b"<EinheitStromSpeicher"
+_OPERATOR_RE = re.compile(rb"<AnlagenbetreiberMastrNummer>([^<]+)</AnlagenbetreiberMastrNummer>")
 
 
 def current_release():
@@ -41,11 +46,46 @@ def members(archive, table):
 
 def records(archive, table, tag):
     for name in members(archive, table):
+        t0 = time.time()
+        count = 0
+        print(f"  Parsing {name}...", flush=True)
         with archive.open(name) as stream:
             for _, element in ET.iterparse(stream):
                 if element.tag == tag:
+                    count += 1
                     yield element
                     element.clear()
+        print(f"  Finished {name}: {count:,} records in {time.time() - t0:.1f}s", flush=True)
+
+
+def filtered_storage_records(archive, operators):
+    """Byte-filter EinheitenStromSpeicher before XML parsing to skip non-wind batteries."""
+    operators_bytes = {op.encode("utf8") for op in operators if op}
+    for name in members(archive, "EinheitenStromSpeicher"):
+        t0 = time.time()
+        scanned = 0
+        matched = 0
+        print(f"  Byte-filtering {name}...", flush=True)
+        with archive.open(name) as stream:
+            tail = b""
+            while True:
+                chunk = stream.read(4 * 1024 * 1024)
+                if not chunk:
+                    break
+                data = tail + chunk
+                parts = data.split(_STORAGE_END)
+                tail = parts.pop()
+                for part in parts:
+                    start = part.find(_STORAGE_START)
+                    if start == -1:
+                        continue
+                    scanned += 1
+                    block = part[start:] + _STORAGE_END
+                    op_match = _OPERATOR_RE.search(block)
+                    if op_match and op_match.group(1).strip() in operators_bytes:
+                        matched += 1
+                        yield ET.fromstring(block)
+        print(f"  Finished {name}: scanned {scanned:,}, kept {matched:,} in {time.time() - t0:.1f}s", flush=True)
 
 
 def extract(archive, folder):
@@ -53,12 +93,13 @@ def extract(archive, folder):
     codes = {row.findtext("Id"): row.findtext("Wert", "").strip()
              for row in records(archive, "Katalogwerte", "Katalogwert")}
 
-    def units(table, tag, filename, operators=None):
+    def write_rows(filename, record_iter, operators=None):
         ids = set()
+        kept = 0
         with (folder / filename).open("w", encoding="utf8", newline="") as out:
             writer = csv.DictWriter(out, FIELDS)
             writer.writeheader()
-            for unit in records(archive, table, tag):
+            for unit in record_iter:
                 operator = unit.findtext("AnlagenbetreiberMastrNummer")
                 if operators is not None and operator not in operators:
                     continue
@@ -66,25 +107,63 @@ def extract(archive, folder):
                 for field in CODES:
                     row[field] = codes.get(row[field], row[field])
                 writer.writerow(row)
+                kept += 1
                 if operator:
                     ids.add(operator)
+        print(f"  Wrote {filename}: {kept:,} rows", flush=True)
         if not ids:
-            raise ValueError(f"No operator IDs in {table}")
+            raise ValueError(f"No operator IDs written to {filename}")
         return ids
 
-    operators = units("EinheitenWind", "EinheitWind", "mastr_wind_raw.csv")
+    operators = write_rows("mastr_wind_raw.csv", records(archive, "EinheitenWind", "EinheitWind"))
     with (folder / "market_actors_raw.csv").open("w", encoding="utf8", newline="") as out:
         writer = csv.writer(out)
         writer.writerow(["MastrNummer", "Firmenname"])
+        actors_kept = 0
         for actor in records(archive, "Marktakteure", "Marktakteur"):
             key = actor.findtext("MastrNummer")
             if key in operators and actor.findtext("Firmenname"):
                 writer.writerow([key, actor.findtext("Firmenname")])
-    units("EinheitenStromSpeicher", "EinheitStromSpeicher", "storage_units_raw.csv", operators)
+                actors_kept += 1
+    print(f"  Wrote market_actors_raw.csv: {actors_kept:,} rows", flush=True)
+    write_rows("storage_units_raw.csv", filtered_storage_records(archive, operators), operators)
+
+
+def _download_with_aria2c(url, dest):
+    """Use aria2c for parallel multi-connection download when installed."""
+    aria2 = shutil.which("aria2c")
+    if not aria2:
+        return False
+    cmd = [
+        aria2,
+        "-x", "8",
+        "-s", "8",
+        "-k", "10M",
+        "--continue=true",
+        "--max-tries=6",
+        "--retry-wait=5",
+        "--file-allocation=none",
+        "--summary-interval=15",
+        "--dir", str(dest.parent),
+        "--out", dest.name,
+        url,
+    ]
+    print(f"Downloading with aria2c (8 parallel connections): {url}", flush=True)
+    t0 = time.time()
+    result = subprocess.run(cmd, check=False)
+    if result.returncode == 0 and dest.exists() and dest.stat().st_size > 0:
+        mb = dest.stat().st_size / (1024 * 1024)
+        print(f"aria2c download complete: {mb:,.1f} MB in {time.time() - t0:.1f}s", flush=True)
+        return True
+    print(f"aria2c exited with code {result.returncode}; falling back to Python downloader...", flush=True)
+    return False
 
 
 def download_archive(url, dest, max_retries=6):
-    """Download the MaStR ZIP locally with HTTP Range resume and retry on dropped connections."""
+    """Download the MaStR ZIP locally using aria2c if available, else requests with Range resume."""
+    if _download_with_aria2c(url, dest):
+        return
+    report_step = 100 * 1024 * 1024  # Log progress every 100 MB
     for attempt in range(1, max_retries + 1):
         downloaded = dest.stat().st_size if dest.exists() else 0
         headers = {"Range": f"bytes={downloaded}-"} if downloaded else {}
@@ -98,11 +177,17 @@ def download_archive(url, dest, max_retries=6):
                     return
                 else:
                     response.raise_for_status()
+                next_report = ((downloaded // report_step) + 1) * report_step
                 mode = "ab" if downloaded else "wb"
                 with dest.open(mode) as out:
                     for chunk in response.iter_content(chunk_size=1024 * 1024):
                         if chunk:
                             out.write(chunk)
+                            downloaded += len(chunk)
+                            if downloaded >= next_report:
+                                print(f"  Downloaded {downloaded / (1024 * 1024):,.0f} MB...", flush=True)
+                                next_report += report_step
+                print(f"Download complete: {downloaded / (1024 * 1024):,.1f} MB", flush=True)
                 return
         except (requests.RequestException, OSError) as exc:
             if attempt == max_retries:
@@ -112,8 +197,9 @@ def download_archive(url, dest, max_retries=6):
             time.sleep(wait)
 
 
-def fetch_release(folder):
-    url, released = current_release()
+def fetch_release(folder, url=None, released=None):
+    if url is None or released is None:
+        url, released = current_release()
     print(f"Reading {url}", flush=True)
     archive_path = Path(folder) / "mastr_export.zip"
     download_archive(url, archive_path)

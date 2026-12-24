@@ -20,7 +20,7 @@ from pipeline.load import (DB_PATH, init_db, restore_primary_keys, load_wind_pla
 from pipeline.fetch_tier1 import load_plz_lookup
 from pipeline.parse import parse_wind_plants, parse_storage_units
 from pipeline.aggregate import build_snapshots, aggregate_bess
-from pipeline.registry import fetch_release
+from pipeline.registry import current_release, fetch_release
 
 
 def apply_release(conn, raw_dir, released, storage_only=False):
@@ -60,9 +60,19 @@ def refresh(storage_only=False, db_path=DB_PATH):
     """Publish only a complete release, leaving the last good database on failure."""
     target = Path(db_path).resolve()
     target.parent.mkdir(exist_ok=True, parents=True)
+    url, released = current_release()
+    if target.exists() and not storage_only:
+        with duckdb.connect(str(target), read_only=True) as conn:
+            has_snapshots = conn.execute(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'snapshots'"
+            ).fetchone()[0]
+            previous = conn.execute("SELECT MAX(snapshot_date) FROM snapshots").fetchone()[0] if has_snapshots else None
+        if previous and released <= previous:
+            print(f"MaStR release {released} is already loaded (latest snapshot {previous}); skipping download.")
+            return
     with TemporaryDirectory(dir=target.parent) as tmp:
         folder = Path(tmp)
-        released = fetch_release(folder)
+        fetch_release(folder, url=url, released=released)
         staged = folder / target.name
         if target.exists():
             if Path(str(target) + ".wal").exists():
